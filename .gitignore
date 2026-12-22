@@ -1,0 +1,9 @@
+# Credentials, bot state and logs live outside this repository and must
+# never be committed.
+*-creds.json
+*-state.json
+*.log
+*.pid
+.env
+node_modules/
+output/
