@@ -25,7 +25,9 @@ a paid place. So the bot is deliberately boring:
   by tenths of a percent.
 - **Staged entry** — 40% of target immediately; the remaining 60% only
   if equity is not already bleeding 25 minutes later, using the venue's
-  own position marks as the intraday trend check.
+  own position marks as the intraday trend check, and worked as a small
+  TWAP (five slices per leg, a minute apart) so the entry price averages
+  over the slice window instead of taking one print.
 - **Hard guards** — trim half at +0.50% equity to lock in a win above
   par, trim half at -0.35%, flatten everything at -0.60%.
 - **Near-zero turnover** — after deployment the bot only watches marks

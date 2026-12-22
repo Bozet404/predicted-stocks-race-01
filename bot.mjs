@@ -128,23 +128,36 @@ async function placeOrder({ symbol, side, notional, qty }) {
 }
 
 async function deployStage(shareOfTarget, equity) {
+  // Stage two is worked as a small TWAP: five slices per leg, a minute
+  // apart, so the entry price averages over the slice window instead of
+  // taking one print, and no single order is large against the touch.
+  const slices = 5;
   let placed = 0;
-  for (const [symbol, weight] of BASKET) {
-    const notional = equity * weight * shareOfTarget;
-    if (notional < 25) continue;
-    try {
-      await placeOrder({ symbol, side: "buy", notional });
-      placed += 1;
-    } catch (err) {
-      log(`WARN deploy ${symbol} failed: ${err.message}`);
+  for (let slice = 1; slice <= slices; slice++) {
+    for (const [symbol, weight] of BASKET) {
+      const notional = (equity * weight * shareOfTarget) / slices;
+      if (notional < 25) continue;
+      try {
+        await placeOrder({ symbol, side: "buy", notional });
+        placed += 1;
+      } catch (err) {
+        log(`WARN deploy ${symbol} slice ${slice} failed: ${err.message}`);
+      }
+      await sleep(800);
     }
-    await sleep(1200);
+    log(`stage-two TWAP slice ${slice}/${slices} done (${placed} orders so far)`);
+    if (slice < slices) await sleep(60 * 1000);
   }
   return placed;
 }
 
+async function fetchPositions() {
+  const data = await api("/v1/positions");
+  return data.items || data.positions || [];
+}
+
 async function trimPositions(fraction, reason) {
-  const { positions } = await api("/v1/positions");
+  const positions = await fetchPositions();
   let sold = 0;
   for (const pos of positions || []) {
     const held = Number(pos.qty);
@@ -165,7 +178,7 @@ async function trimPositions(fraction, reason) {
 
 async function snapshot() {
   const account = await api("/v1/account");
-  const { positions } = await api("/v1/positions");
+  const positions = await fetchPositions();
   const equity = Number(account.equity);
   const lines = (positions || [])
     .filter((p) => Number(p.qty) !== 0)
